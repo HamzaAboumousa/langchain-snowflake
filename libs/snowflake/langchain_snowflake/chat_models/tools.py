@@ -78,16 +78,22 @@ class SnowflakeTools:
                 logger,
             )
 
+        # Allow generation params (e.g. max_tokens) to be overridden at bind time
+        update: Dict[str, Any] = {
+            "_bound_tools": snowflake_tools,
+            "_original_tools": list(tools),  # Store original tools for execution
+            "_tool_choice": tool_choice,
+            "_use_rest_api": True,  # This is the key - switch to REST API when tools are bound
+            "temperature": self.temperature,
+            "max_tokens": self.max_tokens,
+            "top_p": self.top_p,
+        }
+        for field_name in ("temperature", "max_tokens", "top_p"):
+            if kwargs.get(field_name) is not None:
+                update[field_name] = kwargs[field_name]
+
         # Create a new instance with bound tools, tool_choice, AND REST API enabled
-        return self.model_copy(
-            update={
-                "_bound_tools": snowflake_tools,
-                "_original_tools": list(tools),  # Store original tools for execution
-                "_tool_choice": tool_choice,
-                "_use_rest_api": True,  # This is the key - switch to REST API when tools are bound
-                "max_tokens": self.max_tokens,
-            }
-        )
+        return self.model_copy(update=update)
 
     def _build_enhanced_system_prompt(self, tools: Optional[List[Dict[str, Any]]] = None) -> str:
         """Build an enhanced system prompt for better tool calling and reasoning."""

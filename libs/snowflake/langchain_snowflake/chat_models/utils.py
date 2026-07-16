@@ -39,6 +39,38 @@ class SnowflakeUtils:
 
         return formatted_messages
 
+    def _build_rest_generation_params(self, **kwargs: Any) -> Dict[str, Any]:
+        """Build generation parameters for the Cortex REST API payload.
+
+        The Cortex Chat Completions REST endpoint (``/api/v2/cortex/inference:complete``)
+        expects ``max_completion_tokens``, not the ``max_tokens`` name used elsewhere in
+        LangChain and by the Cortex SQL COMPLETE function. Per-call kwargs (e.g. passed to
+        ``.invoke(..., max_tokens=...)`` or ``.bind_tools(..., max_tokens=...)``) override
+        the instance defaults.
+
+        Args:
+            **kwargs: Optional overrides for temperature, max_tokens/max_completion_tokens, top_p
+
+        Returns:
+            Dictionary of generation parameters using the REST API's expected field names
+        """
+        params: Dict[str, Any] = {
+            "temperature": self.temperature,
+            "max_completion_tokens": self.max_tokens,
+            "top_p": self.top_p,
+        }
+
+        if kwargs.get("temperature") is not None:
+            params["temperature"] = kwargs["temperature"]
+        if kwargs.get("top_p") is not None:
+            params["top_p"] = kwargs["top_p"]
+        if kwargs.get("max_tokens") is not None:
+            params["max_completion_tokens"] = kwargs["max_tokens"]
+        if kwargs.get("max_completion_tokens") is not None:
+            params["max_completion_tokens"] = kwargs["max_completion_tokens"]
+
+        return params
+
     def _build_cortex_complete_query(
         self,
         messages: List[BaseMessage],

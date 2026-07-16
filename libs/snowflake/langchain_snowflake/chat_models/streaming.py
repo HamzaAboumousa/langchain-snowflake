@@ -96,14 +96,9 @@ class SnowflakeStreaming:
             payload = self._build_rest_api_payload(messages)
             payload["stream"] = True  # Enable native streaming
 
-            # Add generation parameters directly
-            payload.update(
-                {
-                    "temperature": getattr(self, "temperature", 0.7),
-                    "max_tokens": getattr(self, "max_tokens", 4096),
-                    "top_p": getattr(self, "top_p", 1.0),
-                }
-            )
+            # Add generation parameters directly. Uses max_completion_tokens, the field
+            # name the Cortex REST API actually accepts, and honors per-call kwargs overrides.
+            payload.update(self._build_rest_generation_params(**kwargs))
 
             # Get session for centralized REST API client
             session = self._get_session()
@@ -175,14 +170,9 @@ class SnowflakeStreaming:
         payload = self._build_rest_api_payload(messages)
         payload["stream"] = True  # Enable native streaming
 
-        # Add generation parameters directly
-        payload.update(
-            {
-                "temperature": getattr(self, "temperature", 0.7),
-                "max_tokens": getattr(self, "max_tokens", 4096),
-                "top_p": getattr(self, "top_p", 1.0),
-            }
-        )
+        # Add generation parameters directly. Uses max_completion_tokens, the field
+        # name the Cortex REST API actually accepts, and honors per-call kwargs overrides.
+        payload.update(self._build_rest_generation_params(**kwargs))
 
         session = self._get_session()
 

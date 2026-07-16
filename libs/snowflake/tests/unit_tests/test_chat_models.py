@@ -5,6 +5,7 @@ from unittest.mock import Mock, patch
 
 import pytest
 from langchain_core.messages import HumanMessage
+from langchain_core.tools import tool
 from pydantic import BaseModel
 
 from langchain_snowflake.chat_models import ChatSnowflake
@@ -123,3 +124,51 @@ class TestSnowflakeUtils:
         # Test with different valid model
         llm2 = ChatSnowflake(model="claude-3-5-sonnet", session=MockSession())
         assert llm2.model == "claude-3-5-sonnet"
+
+
+class TestRestApiGenerationParams:
+    """Regression tests for GH issue #132: max_tokens ignored by the REST API.
+
+    The Cortex Chat Completions REST endpoint expects ``max_completion_tokens``,
+    not ``max_tokens``. These tests pin the wire format and the kwargs override
+    behavior so this doesn't regress silently again.
+    """
+
+    def test_build_rest_generation_params_uses_max_completion_tokens(self):
+        llm = ChatSnowflake(model="llama3.1-70b", session=MockSession(), max_tokens=1234)
+
+        params = llm._build_rest_generation_params()
+
+        assert params["max_completion_tokens"] == 1234
+        assert "max_tokens" not in params
+
+    def test_build_rest_generation_params_honors_max_tokens_kwarg_override(self):
+        llm = ChatSnowflake(model="llama3.1-70b", session=MockSession(), max_tokens=4096)
+
+        params = llm._build_rest_generation_params(max_tokens=42)
+
+        assert params["max_completion_tokens"] == 42
+
+    @patch("langchain_snowflake.chat_models.base.ChatSnowflake._make_rest_api_request")
+    @patch("langchain_snowflake.chat_models.base.ChatSnowflake._get_session")
+    def test_generate_via_rest_api_payload_uses_max_completion_tokens(self, mock_get_session, mock_request):
+        mock_request.return_value = {"choices": [{"message": {"content": "hi"}}], "usage": {}}
+
+        llm = ChatSnowflake(model="llama3.1-70b", session=MockSession(), max_tokens=777)
+        llm._generate_via_rest_api([HumanMessage(content="Hello")], max_tokens=99)
+
+        sent_payload = mock_request.call_args[0][0]
+        assert sent_payload["max_completion_tokens"] == 99
+        assert "max_tokens" not in sent_payload
+
+    def test_bind_tools_overrides_max_tokens(self):
+        llm = ChatSnowflake(model="llama3.1-70b", session=MockSession(), max_tokens=4096)
+
+        @tool
+        def dummy_tool(x: str) -> str:
+            """A dummy tool."""
+            return x
+
+        bound = llm.bind_tools([dummy_tool], max_tokens=256)
+
+        assert bound.max_tokens == 256

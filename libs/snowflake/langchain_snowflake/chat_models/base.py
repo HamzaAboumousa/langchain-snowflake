@@ -525,6 +525,11 @@ class ChatSnowflake(
         # Use non-streaming for invoke() - cleaner JSON responses
         payload["stream"] = False
 
+        # Add generation parameters (max_completion_tokens etc.) - not included by
+        # _build_rest_api_payload. Uses max_completion_tokens, the field name the
+        # Cortex REST API actually accepts, and honors per-call kwargs overrides.
+        payload.update(self._build_rest_generation_params(**kwargs))
+
         # Make the REST API call using RestApiClient
         response_data = self._make_rest_api_request(payload)
 
@@ -545,6 +550,11 @@ class ChatSnowflake(
 
         # Use non-streaming for ainvoke() - cleaner JSON responses
         payload["stream"] = False
+
+        # Add generation parameters (max_completion_tokens etc.) - not included by
+        # _build_rest_api_payload. Uses max_completion_tokens, the field name the
+        # Cortex REST API actually accepts, and honors per-call kwargs overrides.
+        payload.update(self._build_rest_generation_params(**kwargs))
 
         # Make the async REST API call using RestApiClient
         response_data = await self._make_rest_api_request_async(payload)
